@@ -1,4 +1,17 @@
 <?php
+require_once __DIR__ . '/lib/Config.php';
+require_once __DIR__ . '/lib/Security.php';
+require_once __DIR__ . '/lib/Telegram.php';
+require_once __DIR__ . '/lib/Membership.php';
+require_once __DIR__ . '/lib/InternalApi.php';
+
+/* ── گارد امنیتی: راستی‌آزمایی Secret Token وبهوک (جایگزین قفل IP) ── */
+if (($_SERVER['REQUEST_METHOD'] ?? 'GET') === 'POST') {
+    if (!Security::verifyWebhookSecret(Config::webhookSecret())) {
+        http_response_code(403);
+        exit('forbidden');
+    }
+}
 /*
 سورس رباتساز گلدکس
 اوپن شده در دو تیم زیر :
@@ -15,16 +28,20 @@ $telegram_ip_ranges = [
 ['lower' => '149.154.160.0', 'upper' => '149.154.175.255'], 
 ['lower' => '91.108.4.0',    'upper' => '91.108.7.255'],    
 ];
-$ip_dec = (float) sprintf("%u", ip2long($_SERVER['REMOTE_ADDR']));
-$ok=false;
-foreach ($telegram_ip_ranges as $telegram_ip_range) if (!$ok) {
-$lower_dec = (float) sprintf("%u", ip2long($telegram_ip_range['lower']));
-$upper_dec = (float) sprintf("%u", ip2long($telegram_ip_range['upper']));
-if($ip_dec >= $lower_dec and $ip_dec <= $upper_dec) $ok=true;
+$ok = true;
+/* قفل IP تلگرام فقط به‌عنوان لایه دوم و اختیاری (ip_guard)؛ گارد اصلی Secret Token است */
+if (Config::get('ip_guard')) {
+    $ok = false;
+    $ip_dec = (float) sprintf("%u", ip2long($_SERVER['REMOTE_ADDR'] ?? '0.0.0.0'));
+    foreach ($telegram_ip_ranges as $telegram_ip_range) {
+        $lower_dec = (float) sprintf("%u", ip2long($telegram_ip_range['lower']));
+        $upper_dec = (float) sprintf("%u", ip2long($telegram_ip_range['upper']));
+        if ($ip_dec >= $lower_dec and $ip_dec <= $upper_dec) { $ok = true; break; }
+    }
+    if (!$ok) { http_response_code(403); exit; }
 }
-if(!$ok) die("@MAHDIPHP");
 //---
-define('API_KEY','TOKEN'); // توکن بزار
+define('API_KEY', Config::get('bot_token')); // از config.php / BOT_TOKEN — دیگر هاردکد نیست
 ini_set("log_errors" , "off");
 //-------
 function bot($method,$datas=[]){
@@ -35,7 +52,8 @@ function bot($method,$datas=[]){
     curl_setopt($ch,CURLOPT_POSTFIELDS,$datas);
     $res = curl_exec($ch);
     if(curl_error($ch)){
-        var_dump(curl_error($ch));
+        error_log('bot(): cURL error: ' . curl_error($ch));
+        return null;
     }else{
         return json_decode($res);
     }
@@ -65,15 +83,16 @@ $username = $message->from->username;
 $username = $update->message->from->username; 
 $c_id2 = $message->forward_from_chat->id;
 $photo = $message->photo;
-$botusername = "BOTNAME"; // ایدی ربات بدون @
-$admin = "1390815208"; // ایدی ادمین
-$admin1 = "1214486292"; // ایدی ادمین 1
-$channel = "@Cristal_Team"; // ایدی کانال با @
-$canel = "@CodexTem"; // ایدی کانال با @
-$channel1 = "GoldenCreate"; //ایدی کانال 1 با @
+$botusername = (string)Config::get('bot_username'); // از config.php / BOT_USERNAME
+$_admins = Config::adminIds(); // از config.php / ADMIN_IDS
+$admin = (string)($_admins[0] ?? '0'); // ادمین اصلی
+$admin1 = (string)($_admins[1] ?? ($_admins[0] ?? '0')); // ادمین ۱
+$channel = (string)Config::get('channel', '@Cristal_Team'); // از config.php / CHANNEL
+$canel = (string)Config::get('channel2', '@CodexTem'); // از config.php / CHANNEL2
+$channel1 = (string)Config::get('channel1', 'GoldenCreate'); // از config.php / CHANNEL1
 $token = API_KEY; // دس نزنید!
 $rpto = $update->message->reply_to_message->forward_from->id;
-$URL = "db + folder"; // ادرس سورس
+$URL = Config::baseUrl(); // از config.php / BASE_URL
 $user = json_decode(file_get_contents("data/$from_id.json"),true);
 $blocklist = file_get_contents("data/blocklist.txt"); 
 $step = file_get_contents("data/$from_id/step.txt");
@@ -117,19 +136,24 @@ $code_gold = $settings["code_gold"];
 $code_ble = $settings["code_ble"];
 $freebots = file_get_contents("data/freebots.txt");
 $vipbots = file_get_contents("data/vipbots.txt");
-$forchaneel = json_decode(file_get_contents("https://api.telegram.org/bot1442345680:AAFhej_NGlbsn6VpjDUyjMOJuwQocBFzGxI/getChatMember?chat_id=@Cristal_Team&user_id=".$chat_id));
-$truechannel = json_decode(file_get_contents("https://api.telegram.org/bot1442345680:AAFhej_NGlbsn6VpjDUyjMOJuwQocBFzGxI/getChatMember?chat_id=@GoldenCreate&user_id=".$chat_id));
-$torchannel = json_decode(file_get_contents("https://api.telegram.org/bot1442345680:AAFhej_NGlbsn6VpjDUyjMOJuwQocBFzGxI/getChatMember?chat_id=@CodexTem&user_id=".$chat_id));
+/* سرویس مرکزی عضویت — توکن هاردکد حذف شد؛ از MEMBERSHIP_BOT_TOKEN می‌آید.
+   (کد قدیمی سه status پشت‌سرهم بازنویسی می‌کرد و عملاً فقط کانال سوم چک می‌شد) */
+$mship = Membership::checkAll(
+    (string)Config::get('membership_bot_token'),
+    [$channel, '@' . ltrim($channel1, '@'), $canel],
+    (int)$chat_id
+);
+$tch = $mship['member'] ? 'member' : 'left';
+if (!$mship['ok']) {
+    error_log('Membership errors: ' . json_encode($mship['errors'], JSON_UNESCAPED_UNICODE));
+}
 $cinvite = "29"; //تعداد زیر مجموعه گیری
-$tch = $forchaneel->result->status;
-$tch = $truechannel->result->status;
-$tch = $torchannel->result->status;
 $golden_times = $settings["golden_times"];
 $golden_pic = $settings["golden_pic"];
 $golden_txt = $settings["golden_txt"];
-$chcode = -1001191987781;
-$chlog = -1001191987781;
-$channel_logs = -1001191987781;
+$chcode = (int)Config::get('log_chat_id', 0); // ۰ = بدون ارسال لاگ به کانال قدیمی
+$chlog = (int)Config::get('log_chat_id', 0);
+$channel_logs = (int)Config::get('log_chat_id', 0);
 $mode = $settings["mode"];
 //------
 function save($filename, $data)
@@ -166,11 +190,6 @@ function objectToArrays( $object ) {
       } 
  }
  
- //
- if(strpos($text, '$') !== false or strpos($text, '}') !== false or strpos($text, '{') !== false){
-SendMessage($chat_id,"⚠️ هشدار : این متن مورد تایید ما نیست تکرار نکنید","html","true");
-exit;
-}
 //----
 if(strpos($blocklist, "$from_id") !== false  ) {
 bot('sendmessage',[
@@ -182,32 +201,21 @@ bot('sendmessage',[
 'remove_keyboard'=>true,
 ])
 ]);
+exit;
 }
-//--امنیت--//
-if(strpos($text,"'") !== false or strpos($text,'"') !== false or strpos($text,"}") !== false or strpos($text,"{") !== false or strpos($text,"$") !== false or strpos($text,"=") !== false or strpos($text,",") !== false){
- $addus= $from_id . "\n";
-file_put_contents("data/blocklist.txt", $addus);
-$title = $getch->result->title;
-$userch = $getch->result->username;
-$ok = $getch->ok;
-  bot('sendMessage',[
- 'chat_id'=>$chat_id,
- 'text'=>"",
- 'parse_mode'=>"HTML",
-  'reply_to_message_id'=>$message_id,
-  ]); 
-  bot('sendMessage',[
- 'chat_id'=>$admin,
- 'text'=>"کد داد کــیر شد ⚠️
-
-⚡ - [$from_id](tg://user?id=$from_id)
-
--  -  -
-$text
--  -  -",
- 'parse_mode'=>"MarkDown",
-  ]); 
- }
+//--امنیت (امتیاز ریسک به‌جای بن کاراکتری)--//
+$verdict = Security::assess((int)$from_id, (string)$text, __DIR__ . '/data');
+if ($verdict['action'] === 'warn' || $verdict['action'] === 'warn_strong') {
+    SendMessage($chat_id, "⚠️ پیام شما امتیاز ریسک بالایی داشت (" . $verdict['score'] . "/100)؛ لطفاً تکرار نکنید. تکرار پیام‌های پرریسک به محدودیت منجر می‌شود.", "html", "true");
+} elseif ($verdict['action'] === 'block') {
+    $addus = $from_id . "\n";
+    @file_put_contents("data/blocklist.txt", $addus, FILE_APPEND);
+    bot('sendMessage', [
+        'chat_id' => $admin,
+        'text' => "⛔️ کاربر [$from_id](tg://user?id=$from_id) پس از ۳ تخلف پرریسک در ۲۴ ساعت بلاک شد.\nامتیاز آخر: " . $verdict['score'] . "/100",
+        'parse_mode' => "MarkDown",
+    ]);
+}
 //------کریستال تیم--//
 if(strpos($textmessage=="/start") !== false  && $textmessage !=="/start"){
 $id=str_replace("/start ","",$textmessage);
@@ -279,12 +287,13 @@ file_put_contents("data/$from_id.json",$outjson);
                     'chat_id'=>$chat_id,
 'text'=>"🍏 برای حمایت از رباتساز گلدکس در کانال های ما عضو شوید!
 
-💎 @Cristal_Team 
-☀️ @GoldenCreate 
-🕷 @CodexTem
+💎 {$channel} 
+☀️ @{$channel1}
+🕷 {$canel}
 و سپس بعد از عضویت مجددن /start کنید🛠",
                    'parse_mode'=>"HTML",
 ]); 
+exit;
 }else{
     function Spam($user_id){
 @mkdir("data/spam");
@@ -968,7 +977,7 @@ elseif($textmessage == "🔻راهنمایی ساخت روبات🔺"){
 توجه کنید که آخر یوزرنیم باید عبارت Bot وجود داشته باشد و حتما از نوع لاتین/انگلیسی باشد.
 5- 🛢اگر تمام مراحل را درست انجام داده باشید، بات فادر متن طولانی ای به عنوان توکن برای شما ارسال میکند.
 6- ⚒آن متن طولانی که توکن نامیده میشود که به صورت 
-369762599:AAFeMVVjM8KSYz_-1f-6sm6owsl22-0gGAr36
+123456789:AAYour-token-here
 می باشد و همچین چیزی را در ساخت ربات باید به ربات ساز بدهید تا برایتان ربات مورد نظر را بسازد !🎉🎉
 ",
  'parse_mode'=>"HTML",
@@ -1086,7 +1095,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=BotSazpro3&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=BotSazpro3&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -1439,7 +1448,7 @@ if($ok == "1" && (!file_exists("Bots/BotSazSazSazSazSazSaz/$un/index.php"))){
 		$user["yourbotsaz"] = $un;
 $outjson = json_encode($user,true);
 file_put_contents("data/$from_id.json",$outjson);
-file_get_contents("$URL/BotSazSazSazSazSazSazSazApi.php?token=$textmessage&id=$from_id&type=create");
+InternalApi::call('BotSazSazSazSazSazSazSazApi.php', "token=$textmessage&id=$from_id&type=create");
 	bot('sendMessage',[
  'chat_id'=>$chat_id,
  'text'=>"ربات ساز شما با موفقیت ساخته شد در ربات ساز خود استارت بزنید😅",
@@ -1517,7 +1526,7 @@ if($ok == "1" && (!file_exists("Bots/BotSazSazSazSazSaz/$un/index.php"))){
 		$user["yourbotsaz"] = $un;
 $outjson = json_encode($user,true);
 file_put_contents("data/$from_id.json",$outjson);
-file_get_contents("$URL/BotSazSazSazSazSazSazApi.php?token=$textmessage&id=$from_id&type=create");
+InternalApi::call('BotSazSazSazSazSazSazApi.php', "token=$textmessage&id=$from_id&type=create");
 	bot('sendMessage',[
  'chat_id'=>$chat_id,
  'text'=>"ربات ساز شما با موفقیت ساخته شد در ربات ساز خود استارت بزنید😅",
@@ -1595,7 +1604,7 @@ if($ok == "1" && (!file_exists("Bots/BotSaz/$un/index.php"))){
 		$user["yourbotsaz"] = $un;
 $outjson = json_encode($user,true);
 file_put_contents("data/$from_id.json",$outjson);
-file_get_contents("$URL/BotSazSazApi.php?token=$textmessage&id=$from_id&type=create");
+InternalApi::call('BotSazSazApi.php', "token=$textmessage&id=$from_id&type=create");
 	bot('sendMessage',[
  'chat_id'=>$chat_id,
  'text'=>"ربات ساز شما با موفقیت ساخته شد در ربات ساز خود استارت بزنید😅",
@@ -1717,7 +1726,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=BotSazcyberalfa&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=BotSazcyberalfa&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -1859,7 +1868,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=BotSaztak&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=BotSaztak&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -2001,7 +2010,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=BotSazcreatecup&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=BotSazcreatecup&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -2144,7 +2153,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=member&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=member&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -2287,7 +2296,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=BotSazbet&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=BotSazbet&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -2430,7 +2439,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=BotSazhaji1&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=BotSazhaji1&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -2573,7 +2582,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=BotSazpro22&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=BotSazpro22&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -2716,7 +2725,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=BotSazcreategram62&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=BotSazcreategram62&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -2859,7 +2868,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=BotSazcreategram6&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=BotSazcreategram6&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -3002,7 +3011,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=BotSazcreategram41&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=BotSazcreategram41&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -3145,7 +3154,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=BotSaztaj&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=BotSaztaj&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -3288,7 +3297,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=hajicreate&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=hajicreate&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -3431,7 +3440,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=BotSazpro&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=BotSazpro&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -3574,7 +3583,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=AsllBede&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=AsllBede&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -3698,7 +3707,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=AccountDelicatessen&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=AccountDelicatessen&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -3841,7 +3850,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=MusicYab&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=MusicYab&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -3973,7 +3982,7 @@ file_put_contents("data/$chat_id.json",$outjson);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["gpgramtok"];
 $usergpgram = $user["usergpgram"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=gpgram&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=gpgram&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -4021,7 +4030,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=AccountDelicatessen&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=AccountDelicatessen&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -4098,7 +4107,7 @@ file_put_contents("data/$chat_id.json",$outjson);
                        $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 
-	    file_get_contents("$URL/BotSazApi.php?id=$from_id&type=pyemresan2&token=$textmessage&account=$type&ads=$URL/Bots/BotGrams/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotGrams/$botusername/data/creator-cmd.txt");
+	    InternalApi::call('BotSazApi.php', "id=$from_id&type=pyemresan2&token=$textmessage&account=$type&ads=$URL/Bots/BotGrams/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotGrams/$botusername/data/creator-cmd.txt");
 		if($chlog != null){
 			 bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -4179,7 +4188,7 @@ file_put_contents("data/$chat_id.json",$outjson);
                        $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 
-	    file_get_contents("$URL/BotSazApi.php?id=$from_id&type=pyemresan1&token=$textmessage&account=$type&ads=$URL/Bots/BotGrams/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotGrams/$botusername/data/creator-cmd.txt");
+	    InternalApi::call('BotSazApi.php', "id=$from_id&type=pyemresan1&token=$textmessage&account=$type&ads=$URL/Bots/BotGrams/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotGrams/$botusername/data/creator-cmd.txt");
 		if($chlog != null){
 			 bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -4264,7 +4273,7 @@ file_put_contents("data/$chat_id.json",$outjson);
                        $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 
-      file_get_contents("$URL/BotSazApi.php?id=$from_id&type=pyemresan2&token=$textmessage&account=$type&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+      InternalApi::call('BotSazApi.php', "id=$from_id&type=pyemresan2&token=$textmessage&account=$type&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -4420,7 +4429,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=BotSazNovin&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=BotSazNovin&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSazNovin/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -4574,7 +4583,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=create9964675785785897&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=create9964675785785897&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -4703,7 +4712,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=create997&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=create997&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -4795,7 +4804,7 @@ if($ok == "1" && (!file_exists("Bots/BotSazSazSazSazSazSaz/$un/index.php"))){
 		$user["yourbotsaz"] = $un;
 $outjson = json_encode($user,true);
 file_put_contents("data/$from_id.json",$outjson);
-file_get_contents("$URL/BotSazSazSazSazSazSazSazApi.php?token=$textmessage&id=$from_id&type=create");
+InternalApi::call('BotSazSazSazSazSazSazSazApi.php', "token=$textmessage&id=$from_id&type=create");
 	bot('sendMessage',[
  'chat_id'=>$chat_id,
 'text'=>"ربات شما با موفقیت ساخته شد✅
@@ -4988,7 +4997,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=Tabadol&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=Tabadol&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -5112,7 +5121,7 @@ $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 $gpgramtok = $user["esmtok"];
 $usergpgram = $user["useresm"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&type=AntiSpamSohal&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&type=AntiSpamSohal&token=$gpgramtok&account=$type&channel=$textmessage&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -5194,7 +5203,7 @@ file_put_contents("data/$chat_id.json",$outjson);
                        $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 
-      file_get_contents("$URL/BotSazApi.php?id=$from_id&type=gethob&token=$textmessage&account=$type&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/Bot/$botusername/data/creator-cmd.txt");
+      InternalApi::call('BotSazApi.php', "id=$from_id&type=gethob&token=$textmessage&account=$type&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/Bot/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -5285,7 +5294,7 @@ file_put_contents("data/$chat_id.json",$outjson);
                        $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 
-      file_get_contents("$URL/BotSazApi.php?id=$from_id&type=BOTSAZNEW&token=$textmessage&account=$type&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/Bot/$botusername/data/creator-cmd.txt");
+      InternalApi::call('BotSazApi.php', "id=$from_id&type=BOTSAZNEW&token=$textmessage&account=$type&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/Bot/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -5450,7 +5459,7 @@ file_put_contents("data/settings.json",$outjson1);
 $viewtok = $user["viewtok"];
 $viewidbot = $user["viewidbot"];
 $viewch = $user["viewch"];
-file_get_contents("$URL/BotSazApi.php?id=$from_id&sup=$textmessage&type=iViewGeer&type=iViewGeer&token=$viewtok&account=$type&channel=$viewch&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+InternalApi::call('BotSazApi.php', "id=$from_id&sup=$textmessage&type=iViewGeer&type=iViewGeer&token=$viewtok&account=$type&channel=$viewch&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -5546,7 +5555,7 @@ file_put_contents("data/$chat_id.json",$outjson);
                        $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 
-      file_get_contents("$URL/BotSazApi.php?id=$from_id&type=AntiSpamRoboIRani&token=$textmessage&account=$type&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/Bot/$botusername/data/creator-cmd.txt");
+      InternalApi::call('BotSazApi.php', "id=$from_id&type=AntiSpamRoboIRani&token=$textmessage&account=$type&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/Bot/$botusername/data/creator-cmd.txt");
     if($chlog != null){
        bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -5646,7 +5655,7 @@ if($ok == "1" && (!file_exists("Bots/BotSaz/$un/index.php"))){
 		$user["yourbotsaz"] = $un;
 $outjson = json_encode($user,true);
 file_put_contents("data/$from_id.json",$outjson);
-file_get_contents("$URL/BotSazSazApi1.php?token=$textmessage&id=$from_id&type=create");
+InternalApi::call('BotSazSazApi1.php', "token=$textmessage&id=$from_id&type=create");
 	bot('sendMessage',[
  'chat_id'=>$chat_id,
  'text'=>"⚡️رباتساز سایبر کریت شما با موفقیت ساخته شد⚡️",
@@ -5703,7 +5712,7 @@ file_put_contents("data/$chat_id.json",$outjson);
                        $outjson1 = json_encode($settings,true);
 file_put_contents("data/settings.json",$outjson1);
 
-	    file_get_contents("$URL/BotSazApi.php?id=$from_id&type=HostVid&token=$textmessage&account=$type&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
+	    InternalApi::call('BotSazApi.php', "id=$from_id&type=HostVid&token=$textmessage&account=$type&ads=$URL/Bots/BotSaz/$botusername/data/ads.txt&creator_cmd=$URL/Bots/BotSaz/$botusername/data/creator-cmd.txt");
 		if($chlog != null){
 			 bot('sendMessage',[
  'chat_id'=>$chlog,
@@ -6150,7 +6159,7 @@ if($ok == "1" && (!file_exists("Bots/BotSazSazCreate/$un/index.php"))){
 		$user["yourbotsaz"] = $un;
 $outjson = json_encode($user,true);
 file_put_contents("data/$from_id.json",$outjson);
-file_get_contents("$URL/BotSazSaCreateApi.php?token=$textmessage&id=$from_id&type=create");
+InternalApi::call('BotSazSaCreateApi.php', "token=$textmessage&id=$from_id&type=create");
 	bot('sendMessage',[
  'chat_id'=>$chat_id,
  'text'=>"😻رباتساز شما ساخته  شد آن را استارت بزنی😻",
