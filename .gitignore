@@ -1,0 +1,24 @@
+# ─── اسرار: هرگز کامیت نمی‌شوند ───
+config.php
+.env
+.env.*
+
+# ─── حالت اجرایی و داده کاربران ───
+# فایل‌های پایه data/ صریحاً مجازند (whitelist پایین)
+data/*
+!data/.htaccess
+!data/settings.json
+!data/blocklist.txt
+!data/members.txt
+!data/freebots.txt
+!data/vipbots.txt
+Bots/
+Sites/
+logs/
+error_log
+*.log
+*.bak
+
+# ─── سیستمی ───
+.DS_Store
+Thumbs.db
