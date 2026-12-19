@@ -1,0 +1,16 @@
+# ─── امنیت دسترسی tel-bo2-php (Apache) ───
+# فایل پیکربندی و ابزارها از وب در دسترس نیستند
+<FilesMatch "^(config\.php|config\.example\.php)$">
+  Require all denied
+</FilesMatch>
+
+# مسیرهای غیرعمومی (قالب‌ها و کتابخانه‌ها فقط از filesystem خوانده می‌شوند)
+RedirectMatch 404 ^/lib/
+RedirectMatch 404 ^/tools/
+RedirectMatch 404 ^/tests/
+RedirectMatch 404 ^/docs/
+RedirectMatch 404 ^/BotsSource/templates/
+RedirectMatch 404 ^/\.devcontainer/
+
+# توجه: مسیر Bots/Bot/<bot>/index.php عمداً باز است (وبهوک ربات‌های ساخته‌شده)
+# معادل nginx در README-FA.md آمده است.

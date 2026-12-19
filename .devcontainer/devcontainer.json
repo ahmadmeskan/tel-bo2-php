@@ -1,0 +1,12 @@
+{
+    "name": "tel-bo2-php (رباتساز امن‌شده)",
+    "image": "mcr.microsoft.com/devcontainers/php:8.2",
+    "postCreateCommand": "cp -n config.example.php config.php 2>/dev/null; php -v",
+    "forwardPorts": [8080],
+    "portsAttributes": {
+        "8080": {
+            "label": "Telegram Bot Webhook",
+            "visibility": "public"
+        }
+    }
+}
