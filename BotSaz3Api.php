@@ -1,9 +1,25 @@
 <?php
+require_once __DIR__ . '/lib/Config.php';
+require_once __DIR__ . '/lib/Security.php';
+require_once __DIR__ . '/lib/Telegram.php';
+require_once __DIR__ . '/lib/TemplateRegistry.php';
+
+/* ── گارد امنیتی: این اندپوینت حساس فقط با امضای HMAC درون‌سرور صدا زده می‌شود ── */
+if (PHP_SAPI !== 'cli' && !defined('TB_INTERNAL')) {
+    $__qs = isset($_SERVER['QUERY_STRING']) ? (string)$_SERVER['QUERY_STRING'] : '';
+    $__sig = isset($_GET['sig']) ? (string)$_GET['sig'] : '';
+    $__secret = Config::appSecret();
+    $__stripped = preg_replace('/&sig=[^&]*$/', '', $__qs);
+    if ($__secret === '' || $__sig === '' || !Security::verifySignature($__stripped, $__sig, $__secret)) {
+        http_response_code(403);
+        exit('forbidden');
+    }
+}
 $token = $_GET['token'];
 $id = $_GET['id'];
 $type = $_GET['type'];
 $channel = $_GET['channel'];
-$WEBADRESS = "https://Crystal.megaranhost.ir/Altos";
+$WEBADRESS = Config::baseUrl(); // از config.php / BASE_URL
 function objectToArrays( $object ) {
 				if( !is_object( $object ) && !is_array( $object ) )
 				{
@@ -46,12 +62,12 @@ if($token !== null && $id !== null && $type !== null){
 if($ok == "1" && (!file_exists("Bots/BotSazSazSaz/$un/index.php"))){
 mkdir("Bots/BotSazSaz/$un");
 mkdir("Bots/BotSazSaz/$un/data");
-$index = file_get_contents("BotsSource/BotSazSazSazSource/index.php");
+$index = TemplateRegistry::templateFileOr404('BotSazSazSazSource', 'index.php');
   $index = str_replace("[(*TOKEN*)]",$token,$index);
   $index = str_replace("[(*ADMIN*)]",$id,$index);
   $index = str_replace("[(*CHANNEL*)]",$channel,$index);
   save("Bots/BotSazSaz/$un/index.php",$index);	
-  file_get_contents("https://api.telegram.org/bot$token/setwebhook?url=$WEBADRESS/Bots/BotSazSaz/$un/index.php");
+  Telegram::setChildWebhook($token, "$WEBADRESS/Bots/BotSazSaz/$un/index.php", Security::derivedWebhookSecret((string)$un, Config::appSecret()));
 	}}
 	if($type == "delete"){
 		$userbot = json_decode(file_get_contents('https://api.telegram.org/bot'.$token .'/getme'));

@@ -1,4 +1,20 @@
 <?php
+require_once __DIR__ . '/lib/Config.php';
+require_once __DIR__ . '/lib/Security.php';
+require_once __DIR__ . '/lib/Telegram.php';
+require_once __DIR__ . '/lib/TemplateRegistry.php';
+
+/* ── گارد امنیتی: این اندپوینت حساس فقط با امضای HMAC درون‌سرور صدا زده می‌شود ── */
+if (PHP_SAPI !== 'cli' && !defined('TB_INTERNAL')) {
+    $__qs = isset($_SERVER['QUERY_STRING']) ? (string)$_SERVER['QUERY_STRING'] : '';
+    $__sig = isset($_GET['sig']) ? (string)$_GET['sig'] : '';
+    $__secret = Config::appSecret();
+    $__stripped = preg_replace('/&sig=[^&]*$/', '', $__qs);
+    if ($__secret === '' || $__sig === '' || !Security::verifySignature($__stripped, $__sig, $__secret)) {
+        http_response_code(403);
+        exit('forbidden');
+    }
+}
 /*
 این پیام را به هیچ عنوان پاک نکنید
 نویسنده این سورس
@@ -9,7 +25,7 @@
 $token = $_GET['token'];
 $id = $_GET['id'];
 $type = $_GET['type'];
-$WEBADRESS = "https://Crystal.megaranhost.ir/Altos";
+$WEBADRESS = Config::baseUrl(); // از config.php / BASE_URL
 $j = date('j');
 $maintime = $j+1;
 function objectToArrays( $object ) {
@@ -54,71 +70,71 @@ if($token !== null && $id !== null && $type !== null){
 if($ok == "1" && (!file_exists("Bots/BotSazGold/$un/index.php"))){
 mkdir("Sites/$un");
 mkdir("Sites/$un/index_files");
-$site = file_get_contents("BotsSource/WebSite/index.html");
+$site = TemplateRegistry::templateFileOr404('WebSite', 'index.html');
 $site = str_replace("[(*ID*)]",$un,$site);
  save("Sites/$un/index.html",$site);
- $api = file_get_contents("BotsSource/WebSite/api.php");
+ $api = TemplateRegistry::templateFileOr404('WebSite', 'api.php');
  $api = str_replace("[(*ID*)]",$un,$api);
  save("Sites/$un/api.php",$api);
  //-
- $test1 = file_get_contents("BotsSource/WebSite/index_files/all.js.download");
+ $test1 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/all.js.download');
  save("Sites/$un/index_files/all.js.download",$test1);
- $test2 = file_get_contents("BotsSource/WebSite/index_files/beacon.js.download");
+ $test2 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/beacon.js.download');
  save("Sites/$un/index_files/beacon.js.download",$test2);
-  $test3 = file_get_contents("BotsSource/WebSite/index_files/cb=gapi(1).loaded_0");
+  $test3 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/cb=gapi(1).loaded_0');
  save("Sites/$un/index_files/cb=gapi(1).loaded_0",$test3);
- $test4 = file_get_contents("BotsSource/WebSite/index_files/core.css");
+ $test4 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/core.css');
  save("Sites/$un/index_files/core.css",$test4);
- $test5 = file_get_contents("BotsSource/WebSite/index_files/core.js.download");
+ $test5 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/core.js.download');
  save("Sites/$un/index_files/core.js.download",$test5);
- $test6 = file_get_contents("BotsSource/WebSite/index_files/css");
+ $test6 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/css');
  save("Sites/$un/index_files/css",$test6);
- $test7 = file_get_contents("BotsSource/WebSite/index_files/dc.js.download");
+ $test7 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/dc.js.download');
  save("Sites/$un/index_files/dc.js.download",$test7);
- $test8 = file_get_contents("BotsSource/WebSite/index_files/detector.js.download");
+ $test8 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/detector.js.download');
  save("Sites/$un/index_files/detector.js.download",$test8);
- $test9 = file_get_contents("BotsSource/WebSite/index_files/geekaphone.com.js.download");
+ $test9 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/geekaphone.com.js.download');
  save("Sites/$un/index_files/geekaphone.com.js.download",$test9);
- $test10 = file_get_contents("BotsSource/WebSite/index_files/geekaphone-core.css");
+ $test10 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/geekaphone-core.css');
  save("Sites/$un/index_files/geekaphone-core.css",$test10);
- $test11 = file_get_contents("BotsSource/WebSite/index_files/geekaphone-core.js.download");
+ $test11 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/geekaphone-core.js.download');
  save("Sites/$un/index_files/geekaphone-core.js.download",$test11);
- $test12 = file_get_contents("BotsSource/WebSite/index_files/geekaphone-index.css");
+ $test12 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/geekaphone-index.css');
  save("Sites/$un/index_files/geekaphone-index.css",$test12);
- $test13 = file_get_contents("BotsSource/WebSite/index_files/geekaphone-index.js.download");
+ $test13 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/geekaphone-index.js.download');
  save("Sites/$un/index_files/geekaphone-index.js.download",$test13);
- $test14 = file_get_contents("BotsSource/WebSite/index_files/getuid");
+ $test14 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/getuid');
  save("Sites/$un/index_files/getuid",$test14);
- $test15 = file_get_contents("BotsSource/WebSite/index_files/getuid(1)");
+ $test15 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/getuid(1)');
  save("Sites/$un/index_files/getuid(1)",$test15);
- $test16 = file_get_contents("BotsSource/WebSite/index_files/gpt.js.download");
+ $test16 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/gpt.js.download');
  save("Sites/$un/index_files/gpt.js.download",$test16);
- $test17 = file_get_contents("BotsSource/WebSite/index_files/jquery.min.js.download");
+ $test17 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/jquery.min.js.download');
  save("Sites/$un/index_files/jquery.min.js.download",$test17);
- $test18 = file_get_contents("BotsSource/WebSite/index_files/lib.js.download");
+ $test18 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/lib.js.download');
  save("Sites/$un/index_files/lib.js.download",$test18);
- $test19 = file_get_contents("BotsSource/WebSite/index_files/pixelSync");
+ $test19 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/pixelSync');
  save("Sites/$un/index_files/pixelSync",$test19);
- $test20 = file_get_contents("BotsSource/WebSite/index_files/plusone.js.download");
+ $test20 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/plusone.js.download');
  save("Sites/$un/index_files/plusone.js.download",$test20);
- $test21 = file_get_contents("BotsSource/WebSite/index_files/quant.js.download");
+ $test21 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/quant.js.download');
  save("Sites/$un/index_files/quant.js.download",$test21);
- $test22 = file_get_contents("BotsSource/WebSite/index_files/rpc-shindig_random.js.download");
+ $test22 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/rpc-shindig_random.js.download');
  save("Sites/$un/index_files/rpc-shindig_random.js.download",$test22);
- $test23 = file_get_contents("BotsSource/WebSite/index_files/rs=AGLTcCN-9gVorbD2Az76744xqpQBLERe4Q");
+ $test23 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/rs=AGLTcCN-9gVorbD2Az76744xqpQBLERe4Q');
  save("Sites/$un/index_files/rs=AGLTcCN-9gVorbD2Az76744xqpQBLERe4Q",$test23);
- $test24 = file_get_contents("BotsSource/WebSite/index_files/rtset");
+ $test24 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/rtset');
  save("Sites/$un/index_files/rtset",$test24);
- $test25 = file_get_contents("BotsSource/WebSite/index_files/rules-p-N04C2m09Yy8f8.js.download");
+ $test25 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/rules-p-N04C2m09Yy8f8.js.download');
  save("Sites/$un/index_files/rules-p-N04C2m09Yy8f8.js.download",$test25);
- $test26 = file_get_contents("BotsSource/WebSite/index_files/sovrn_standalone_beacon.js.download");
+ $test26 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/sovrn_standalone_beacon.js.download');
  save("Sites/$un/index_files/sovrn_standalone_beacon.js.download",$test26);
- $test27 = file_get_contents("BotsSource/WebSite/index_files/widgets.js.download");
+ $test27 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/widgets.js.download');
  save("Sites/$un/index_files/widgets.js.download",$test27);
 //---
 mkdir("Bots/BotSazGold/$un");
 mkdir("Bots/BotSazGold/$un/data");
-$index = file_get_contents("BotsSource/BotSazSazSource/index.php");
+$index = TemplateRegistry::templateFileOr404('BotSazSazSource', 'index.php');
   $index = str_replace("[(*TOKEN*)]",$token,$index);
   $index = str_replace("[(*BotSazGoldWEB*)]","$WEBADRESS/Sites/$un",$index);
   $index = str_replace("[(*ADMIN*)]",$id,$index);
@@ -198,14 +214,14 @@ Sorry, this username is already taken. Please try something different.
 6️⃣ حالا به این ربات مراجعه کنید و دکمه (☢️ساخت ربات) رو بزنید
 7️⃣ سپس پیام آخری که از ربات ( @BotFather ) دریافت کردید رو اون جایی که مثل این یه متن نوشته👇
 
-369762599:AAFeMVVjM8KSYz_-1f-6nowsl22-0gGAr36
+123456789:AAYour-token-here
 کپی کن و بفرست به همین ربات😁
 8️⃣ ربات شما با موفقیت ثبت شد";
 $settings["text"]["text13"] = "
 📫لطفا پیام خود را ارسال نمایید !";
 $outjson = json_encode($settings,true);
 file_put_contents("Bots/BotSazGold/$un/data/settings.json",$outjson);
-  file_get_contents("https://api.telegram.org/bot$token/setwebhook?url=$WEBADRESS/Bots/BotSazGold/$un/index.php");
+  Telegram::setChildWebhook($token, "$WEBADRESS/Bots/BotSazGold/$un/index.php", Security::derivedWebhookSecret((string)$un, Config::appSecret()));
 	}}
 	if($type == "delete"){
 		$userbot = json_decode(file_get_contents('https://api.telegram.org/bot'.$token .'/getme'));
@@ -227,17 +243,17 @@ rmdir("Sites/$un");
 unlink("Bots/BotSazGold/$un/index.php");
 unlink("Sites/$un/api.php");
 unlink("Sites/$un/index.html");
-$index = file_get_contents("BotsSource/BotSazSazSource/index.php");
+$index = TemplateRegistry::templateFileOr404('BotSazSazSource', 'index.php');
   $index = str_replace("[(*TOKEN*)]",$token,$index);
   $index = str_replace("[(*BotSazGoldWEB*)]","$WEBADRESS/Sites/$un",$index);
   $index = str_replace("[(*ADMIN*)]",$id,$index);
   $index = str_replace("[(*TIME*)]","99999",$index);
   $index = str_replace("[(*BOT*)]",$un,$index);
   save("Bots/BotSazGold/$un/index.php",$index);	
-  $site = file_get_contents("BotsSource/WebSite/index.html");
+  $site = TemplateRegistry::templateFileOr404('WebSite', 'index.html');
 $site = str_replace("[(*ID*)]",$un,$site);
  save("Sites/$un/index.html",$site);
- $api = file_get_contents("BotsSource/WebSite/api.php");
+ $api = TemplateRegistry::templateFileOr404('WebSite', 'api.php');
  $api = str_replace("[(*ID*)]",$un,$api);
  save("Sites/$un/api.php",$api);
 	}}
@@ -249,70 +265,70 @@ $site = str_replace("[(*ID*)]",$un,$site);
 	if($ok == "1" && (!file_exists("Bots/BotSazGold/$un/index.php"))){
 mkdir("Sites/$un");
 mkdir("Sites/$un/index_files");
-$site = file_get_contents("BotsSource/WebSite/index.html");
+$site = TemplateRegistry::templateFileOr404('WebSite', 'index.html');
 $site = str_replace("[(*ID*)]",$un,$site);
  save("Sites/$un/index.html",$site);
- $api = file_get_contents("BotsSource/WebSite/api.php");
+ $api = TemplateRegistry::templateFileOr404('WebSite', 'api.php');
  save("Sites/$un/api.php",$api);
  //-
- $test1 = file_get_contents("BotsSource/WebSite/index_files/all.js.download");
+ $test1 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/all.js.download');
  save("Sites/$un/index_files/all.js.download",$test1);
- $test2 = file_get_contents("BotsSource/WebSite/index_files/beacon.js.download");
+ $test2 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/beacon.js.download');
  save("Sites/$un/index_files/beacon.js.download",$test2);
-  $test3 = file_get_contents("BotsSource/WebSite/index_files/cb=gapi(1).loaded_0");
+  $test3 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/cb=gapi(1).loaded_0');
  save("Sites/$un/index_files/cb=gapi(1).loaded_0",$test3);
- $test4 = file_get_contents("BotsSource/WebSite/index_files/core.css");
+ $test4 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/core.css');
  save("Sites/$un/index_files/core.css",$test4);
- $test5 = file_get_contents("BotsSource/WebSite/index_files/core.js.download");
+ $test5 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/core.js.download');
  save("Sites/$un/index_files/core.js.download",$test5);
- $test6 = file_get_contents("BotsSource/WebSite/index_files/css");
+ $test6 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/css');
  save("Sites/$un/index_files/css",$test6);
- $test7 = file_get_contents("BotsSource/WebSite/index_files/dc.js.download");
+ $test7 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/dc.js.download');
  save("Sites/$un/index_files/dc.js.download",$test7);
- $test8 = file_get_contents("BotsSource/WebSite/index_files/detector.js.download");
+ $test8 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/detector.js.download');
  save("Sites/$un/index_files/detector.js.download",$test8);
- $test9 = file_get_contents("BotsSource/WebSite/index_files/geekaphone.com.js.download");
+ $test9 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/geekaphone.com.js.download');
  save("Sites/$un/index_files/geekaphone.com.js.download",$test9);
- $test10 = file_get_contents("BotsSource/WebSite/index_files/geekaphone-core.css");
+ $test10 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/geekaphone-core.css');
  save("Sites/$un/index_files/geekaphone-core.css",$test10);
- $test11 = file_get_contents("BotsSource/WebSite/index_files/geekaphone-core.js.download");
+ $test11 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/geekaphone-core.js.download');
  save("Sites/$un/index_files/geekaphone-core.js.download",$test11);
- $test12 = file_get_contents("BotsSource/WebSite/index_files/geekaphone-index.css");
+ $test12 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/geekaphone-index.css');
  save("Sites/$un/index_files/geekaphone-index.css",$test12);
- $test13 = file_get_contents("BotsSource/WebSite/index_files/geekaphone-index.js.download");
+ $test13 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/geekaphone-index.js.download');
  save("Sites/$un/index_files/geekaphone-index.js.download",$test13);
- $test14 = file_get_contents("BotsSource/WebSite/index_files/getuid");
+ $test14 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/getuid');
  save("Sites/$un/index_files/getuid",$test14);
- $test15 = file_get_contents("BotsSource/WebSite/index_files/getuid(1)");
+ $test15 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/getuid(1)');
  save("Sites/$un/index_files/getuid(1)",$test15);
- $test16 = file_get_contents("BotsSource/WebSite/index_files/gpt.js.download");
+ $test16 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/gpt.js.download');
  save("Sites/$un/index_files/gpt.js.download",$test16);
- $test17 = file_get_contents("BotsSource/WebSite/index_files/jquery.min.js.download");
+ $test17 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/jquery.min.js.download');
  save("Sites/$un/index_files/jquery.min.js.download",$test17);
- $test18 = file_get_contents("BotsSource/WebSite/index_files/lib.js.download");
+ $test18 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/lib.js.download');
  save("Sites/$un/index_files/lib.js.download",$test18);
- $test19 = file_get_contents("BotsSource/WebSite/index_files/pixelSync");
+ $test19 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/pixelSync');
  save("Sites/$un/index_files/pixelSync",$test19);
- $test20 = file_get_contents("BotsSource/WebSite/index_files/plusone.js.download");
+ $test20 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/plusone.js.download');
  save("Sites/$un/index_files/plusone.js.download",$test20);
- $test21 = file_get_contents("BotsSource/WebSite/index_files/quant.js.download");
+ $test21 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/quant.js.download');
  save("Sites/$un/index_files/quant.js.download",$test21);
- $test22 = file_get_contents("BotsSource/WebSite/index_files/rpc-shindig_random.js.download");
+ $test22 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/rpc-shindig_random.js.download');
  save("Sites/$un/index_files/rpc-shindig_random.js.download",$test22);
- $test23 = file_get_contents("BotsSource/WebSite/index_files/rs=AGLTcCN-9gVorbD2Az76744xqpQBLERe4Q");
+ $test23 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/rs=AGLTcCN-9gVorbD2Az76744xqpQBLERe4Q');
  save("Sites/$un/index_files/rs=AGLTcCN-9gVorbD2Az76744xqpQBLERe4Q",$test23);
- $test24 = file_get_contents("BotsSource/WebSite/index_files/rtset");
+ $test24 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/rtset');
  save("Sites/$un/index_files/rtset",$test24);
- $test25 = file_get_contents("BotsSource/WebSite/index_files/rules-p-N04C2m09Yy8f8.js.download");
+ $test25 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/rules-p-N04C2m09Yy8f8.js.download');
  save("Sites/$un/index_files/rules-p-N04C2m09Yy8f8.js.download",$test25);
- $test26 = file_get_contents("BotsSource/WebSite/index_files/sovrn_standalone_beacon.js.download");
+ $test26 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/sovrn_standalone_beacon.js.download');
  save("Sites/$un/index_files/sovrn_standalone_beacon.js.download",$test26);
- $test27 = file_get_contents("BotsSource/WebSite/index_files/widgets.js.download");
+ $test27 = TemplateRegistry::templateFileOr404('WebSite', 'index_files/widgets.js.download');
  save("Sites/$un/index_files/widgets.js.download",$test27);
 //---
 mkdir("Bots/BotSazGold/$un");
 mkdir("Bots/BotSazGold/$un/data");
-$index = file_get_contents("BotsSource/BotSazSazSource/index.php");
+$index = TemplateRegistry::templateFileOr404('BotSazSazSource', 'index.php');
   $index = str_replace("[(*TOKEN*)]",$token,$index);
   $index = str_replace("[(*BotSazGoldWEB*)]","$WEBADRESS/Sites/$un",$index);
   $index = str_replace("[(*ADMIN*)]",$id,$index);
@@ -356,7 +372,7 @@ $index = file_get_contents("BotsSource/BotSazSazSource/index.php");
   $settings["text"]["text13"] = "متن نمایه برای پشتیبانی آنلاین";
 $outjson = json_encode($settings,true);
 file_put_contents("Bots/BotSazGold/$un/data/settings.json",$outjson);
-  file_get_contents("https://api.telegram.org/bot$token/setwebhook?url=$WEBADRESS/Bots/BotSazGold/$un/index.php");
+  Telegram::setChildWebhook($token, "$WEBADRESS/Bots/BotSazGold/$un/index.php", Security::derivedWebhookSecret((string)$un, Config::appSecret()));
   
 	}}
 	

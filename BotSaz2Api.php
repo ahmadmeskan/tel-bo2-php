@@ -1,8 +1,24 @@
 <?php
+require_once __DIR__ . '/lib/Config.php';
+require_once __DIR__ . '/lib/Security.php';
+require_once __DIR__ . '/lib/Telegram.php';
+require_once __DIR__ . '/lib/TemplateRegistry.php';
+
+/* ── گارد امنیتی: این اندپوینت حساس فقط با امضای HMAC درون‌سرور صدا زده می‌شود ── */
+if (PHP_SAPI !== 'cli' && !defined('TB_INTERNAL')) {
+    $__qs = isset($_SERVER['QUERY_STRING']) ? (string)$_SERVER['QUERY_STRING'] : '';
+    $__sig = isset($_GET['sig']) ? (string)$_GET['sig'] : '';
+    $__secret = Config::appSecret();
+    $__stripped = preg_replace('/&sig=[^&]*$/', '', $__qs);
+    if ($__secret === '' || $__sig === '' || !Security::verifySignature($__stripped, $__sig, $__secret)) {
+        http_response_code(403);
+        exit('forbidden');
+    }
+}
 $token = $_GET['token'];
 $id = $_GET['id'];
 $type = $_GET['type'];
-$WEBADRESS = "https://Crystal.megaranhost.ir/Altos";
+$WEBADRESS = Config::baseUrl(); // از config.php / BASE_URL
 function objectToArrays( $object ) {
 				if( !is_object( $object ) && !is_array( $object ) )
 				{
@@ -45,11 +61,11 @@ if($token !== null && $id !== null && $type !== null){
 if($ok == "1" && (!file_exists("Bots/BotSaz2/$un/index.php"))){
 mkdir("Bots/BotSaz2/$un");
 mkdir("Bots/BotSaz2/$un/data");
-$index = file_get_contents("BotsSource/BotSazSource/index.php");
+$index = TemplateRegistry::templateFileOr404('BotSazSource', 'index.php');
   $index = str_replace("[(*TOKEN*)]",$token,$index);
   $index = str_replace("[(*ADMIN*)]",$id,$index);
   save("Bots/BotSaz2/$un/index.php",$index);	
-  file_get_contents("https://api.telegram.org/bot$token/setwebhook?url=$WEBADRESS/Bots/BotSaz2/$un/index.php");
+  Telegram::setChildWebhook($token, "$WEBADRESS/Bots/BotSaz2/$un/index.php", Security::derivedWebhookSecret((string)$un, Config::appSecret()));
 	}}
 	if($type == "delete"){
 		$userbot = json_decode(file_get_contents('https://api.telegram.org/bot'.$token .'/getme'));

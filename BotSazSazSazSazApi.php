@@ -1,9 +1,25 @@
 <?php
+require_once __DIR__ . '/lib/Config.php';
+require_once __DIR__ . '/lib/Security.php';
+require_once __DIR__ . '/lib/Telegram.php';
+require_once __DIR__ . '/lib/TemplateRegistry.php';
+
+/* ── گارد امنیتی: این اندپوینت حساس فقط با امضای HMAC درون‌سرور صدا زده می‌شود ── */
+if (PHP_SAPI !== 'cli' && !defined('TB_INTERNAL')) {
+    $__qs = isset($_SERVER['QUERY_STRING']) ? (string)$_SERVER['QUERY_STRING'] : '';
+    $__sig = isset($_GET['sig']) ? (string)$_GET['sig'] : '';
+    $__secret = Config::appSecret();
+    $__stripped = preg_replace('/&sig=[^&]*$/', '', $__qs);
+    if ($__secret === '' || $__sig === '' || !Security::verifySignature($__stripped, $__sig, $__secret)) {
+        http_response_code(403);
+        exit('forbidden');
+    }
+}
 $token = $_GET['token'];
 $id = $_GET['id'];
 $type = $_GET['type'];
 $channel = $_GET['channel'];
-$WEBADRESS = "https://Crystal.megaranhost.ir/Altos";
+$WEBADRESS = Config::baseUrl(); // از config.php / BASE_URL
 function objectToArrays( $object ) {
 				if( !is_object( $object ) && !is_array( $object ) )
 				{
@@ -46,13 +62,13 @@ if($token !== null && $id !== null && $type !== null){
 if($ok == "1" && (!file_exists("Bots/BotSazSazSaz/$un/index.php"))){
 mkdir("Bots/BotSazSazSaz/$un");
 mkdir("Bots/BotSazSazSaz/$un/data");
-$index = file_get_contents("BotsSource/BotSazSazSazSazSource/index.php");
+$index = TemplateRegistry::templateFileOr404('BotSazSazSazSazSource', 'index.php');
   $index = str_replace("[(*TOKEN*)]",$token,$index);
   $index = str_replace("[(*ADMIN*)]",$id,$index);
   $index = str_replace("[(*CHANNEL*)]",$channel,$index);
   $index = str_replace("[(*BOT*)]",$un,$index);
   save("Bots/BotSazSazSaz/$un/index.php",$index);	
-  file_get_contents("https://api.telegram.org/bot$token/setwebhook?url=$WEBADRESS/Bots/BotSazSazSaz/$un/index.php");
+  Telegram::setChildWebhook($token, "$WEBADRESS/Bots/BotSazSazSaz/$un/index.php", Security::derivedWebhookSecret((string)$un, Config::appSecret()));
 	}}
 	if($type == "delete"){
 		$userbot = json_decode(file_get_contents('https://api.telegram.org/bot'.$token .'/getme'));
@@ -62,16 +78,6 @@ $index = file_get_contents("BotsSource/BotSazSazSazSazSource/index.php");
 	if($ok == "1" && (file_exists("Bots/BotSazSazSaz/$un/index.php"))){
 deletefolder("Bots/BotSazSazSaz/$un");
 rmdir("Bots/BotSazSazSaz/$un");
-	}}}
-	
-	if($type == "delete"){
-		$userbot = json_decode(file_get_contents('https://api.telegram.org/bot'.$token .'/getme'));
-	$resultb = objectToArrays($userbot);
-	$un = $resultb["result"]["username"];
-	$ok = $resultb["ok"];
-	if($ok == "1" && (file_exists("Bots/BotSazSazSazSazSazSaz/$un/index.php"))){
-deletefolder("Bots/BotSazSazSazSazSazSaz/$un");
-rmdir("Bots/BotSazSazSazSazSazSaz/$un");
 	}}}
 unlink('error_log');
  ?>

@@ -1,9 +1,25 @@
 <?php
+require_once __DIR__ . '/lib/Config.php';
+require_once __DIR__ . '/lib/Security.php';
+require_once __DIR__ . '/lib/Telegram.php';
+require_once __DIR__ . '/lib/TemplateRegistry.php';
+
+/* ── گارد امنیتی: این اندپوینت حساس فقط با امضای HMAC درون‌سرور صدا زده می‌شود ── */
+if (PHP_SAPI !== 'cli' && !defined('TB_INTERNAL')) {
+    $__qs = isset($_SERVER['QUERY_STRING']) ? (string)$_SERVER['QUERY_STRING'] : '';
+    $__sig = isset($_GET['sig']) ? (string)$_GET['sig'] : '';
+    $__secret = Config::appSecret();
+    $__stripped = preg_replace('/&sig=[^&]*$/', '', $__qs);
+    if ($__secret === '' || $__sig === '' || !Security::verifySignature($__stripped, $__sig, $__secret)) {
+        http_response_code(403);
+        exit('forbidden');
+    }
+}
 $token = $_GET['token'];
 $id = $_GET['id'];
 $type = $_GET['type'];
 $channel = $_GET['channel'];
-$WEBADRESS = "https://Crystal.megaranhost.ir/Altos";
+$WEBADRESS = Config::baseUrl(); // از config.php / BASE_URL
 function objectToArrays( $object ) {
 				if( !is_object( $object ) && !is_array( $object ) )
 				{
@@ -48,14 +64,14 @@ mkdir("Bots/BotSazSazCreate/$un");
 mkdir("Bots/BotSazSazCreate/$un/data");
 mkdir("Bots/BotSazSazCreate/$un/bot");
 mkdir("Bots/BotSazSazCreate/$un/bots");
-  $logo = file_get_contents("BotsSource/BotSazCreateSource/bot/index.php");
+  $logo = TemplateRegistry::templateFileOr404('BotSazCreateSource', 'bot/index.php');
   save("Bots/BotSazSazCreate/$un/bot/index.php",$logo);
-$index = file_get_contents("BotsSource/BotSazCreateSource/index.php");
+$index = TemplateRegistry::templateFileOr404('BotSazCreateSource', 'index.php');
   $index = str_replace("[(*TOKEN*)]",$token,$index);
   $index = str_replace("[(*ADMIN*)]",$id,$index);
  $index = str_replace("[*[BOT]*]",$un,$index);
   $index = str_replace("[(*CHANNEL*)]",$channel,$index);
-  save("Bots/BotSazSazCreate/$un/index.php",$index);	 file_get_contents("https://api.telegram.org/bot$token/setwebhook?url=$WEBADRESS/Bots/BotSazSazCreate/$un/index.php");
+  save("Bots/BotSazSazCreate/$un/index.php",$index);	 Telegram::setChildWebhook($token, "$WEBADRESS/Bots/BotSazSazCreate/$un/index.php", Security::derivedWebhookSecret((string)$un, Config::appSecret()));
 	}}
 	if($type == "delete"){
 		$userbot = json_decode(file_get_contents('https://api.telegram.org/bot'.$token .'/getme'));
