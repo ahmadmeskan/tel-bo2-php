@@ -1,0 +1,24 @@
+{
+    "id": "antispam",
+    "name": "ربات ضداسپم امن (antispam)",
+    "version": "1.0.0",
+    "author": "security-hardening",
+    "description": "قالب ضداسپم با راستی‌آزمایی secret-token وبهوک و امتیاز ریسک به‌جای بن کاراکتری",
+    "entry": "index.php",
+    "placeholders": [
+        "[*[TOKEN]*]",
+        "[*[ADMIN]*]",
+        "[*[CHENNEL]*]",
+        "[*[WEBHOOKSECRET]*]"
+    ],
+    "files": [
+        {
+            "path": "index.php",
+            "sha256": "8a1ce93f376e8891fb9fdfe1ee3d494a4fdf7764b734b35ffb8e210c7b2252bf"
+        },
+        {
+            "path": "nophoto.png",
+            "sha256": "f10422a375f04479916f546049cea7ef8934f9fe8a7c40811edf7c6a8c1e1448"
+        }
+    ]
+}
