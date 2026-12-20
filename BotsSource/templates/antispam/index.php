@@ -9,8 +9,8 @@
  * باعث شکست اعتبارسنجی رجیستری می‌شود.
  */
 
-$BOT_TOKEN      = '[*[TOKEN]*]';
-$BOT_ADMIN      = (int)'[*[ADMIN]*]';
+$BOT_TOKEN      = '[*[9090359329:AAGyJxo-LsS_ggYNwKGAp9-8kmM8yYKdcT0]*]';
+$BOT_ADMIN      = (int)'[*[7556656227]*]';
 $FORCE_CHANNEL  = '[*[CHENNEL]*]';
 $WEBHOOK_SECRET = '[*[WEBHOOKSECRET]*]';
 
