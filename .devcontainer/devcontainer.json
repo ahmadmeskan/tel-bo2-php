@@ -1,6 +1,11 @@
 {
     "name": "tel-bo2-php (رباتساز امن‌شده)",
     "image": "mcr.microsoft.com/devcontainers/php:8.2",
+    "features": {
+        "ghcr.io/devcontainers/features/sshd:1": {
+            "version": "latest"
+        }
+    },
     "postCreateCommand": "cp -n config.example.php config.php 2>/dev/null; php -v",
     "postStartCommand": "pgrep -f 'php -S 0.0.0.0:8080' >/dev/null 2>&1 || (nohup php -S 0.0.0.0:8080 >/tmp/bot-server.log 2>&1 &); echo '[bot] webhook server listening on :8080'",
     "forwardPorts": [8080],
